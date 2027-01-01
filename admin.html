@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Manage Website · Bi's Bake</title><link rel="stylesheet" href="style.css"><script src="catalogue-data.js"></script></head><body><div class="top">BI'S BAKE · OLD DHAKA, DHAKA</div>
+<header class="nav"><a class="brand" href="index.html"><img src="assets/logo.webp" alt="Bi's Bake logo"><span>Bi's Bake</span></a><nav class="links"><a href="index.html">HOME</a><a href="catalogue.html">PRODUCTS</a><a href="creations.html">CREATIONS</a><a href="about.html">ABOUT</a><a href="contact.html">CONTACT</a></nav></header><main class="page-wrap"><div class="page-title"><div class="eyebrow">Owner tools</div><h1>Manage Website</h1><p>Add, edit or remove products and upload your own photos. Changes are saved in this browser.</p></div>
+<div class="adminform" style="max-width:760px;margin:auto;background:#fff;padding:24px;border:1px solid var(--line);border-radius:8px">
+<form id="productForm">
+<label class="field">Product name *<input id="name" required></label>
+<label class="field">Category *<input id="category" list="categoryList" required><datalist id="categoryList"></datalist></label>
+<label class="field">Description<input id="description"></label>
+<label class="field">Product photo (upload your own)<input type="file" id="photo" accept="image/*"></label>
+<div class="actions"><button class="btn">Save Product</button><button type="button" class="btn secondary" id="clear">Clear</button></div>
+</form></div><div class="section-head"><h2>Current Catalogue</h2></div><div id="filters" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center"></div><div id="items"></div></main><footer class="footer">Bi's Bake<br>Old Dhaka, Dhaka, Bangladesh<br><a href="https://www.facebook.com/profile.php?id=61564324731323" target="_blank">Facebook Page</a> · <a href="https://www.instagram.com/bisbake2024/" target="_blank">Instagram</a></footer><script>
+let data=window.getBisBakeData(),editing=null;
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem('bisBakeDataV2',JSON.stringify(data));render()}
+let shown='';
+function render(){const cats=[...new Set(data.categories.concat(data.products.map(p=>p.category)))];
+$('categoryList').innerHTML=cats.map(c=>`<option>${c}</option>`).join('');
+const count=c=>data.products.filter(p=>p.category===c).length;
+$('filters').innerHTML=['',...cats].map(c=>`<button type="button" class="btn ${c===shown?'':'secondary'}">${c||'All'} (${c?count(c):data.products.length})</button>`).join('');
+[...$('filters').children].forEach((btn,i)=>btn.onclick=()=>{shown=['',...cats][i];render()});
+$('items').innerHTML=cats.filter(c=>(!shown||c===shown)&&count(c)).map(c=>`<h3 style="margin:32px 0 12px">${c} (${count(c)})</h3><div class="products">`+data.products.map((p,i)=>p.category!==c?'':`<article class="product"><img src="${p.image}" alt=""><div class="product-info"><h3>${p.name}</h3><button class="btn" onclick="edit(${i})">Edit</button> <button class="btn secondary" onclick="removeItem(${i})">Delete</button></div></article>`).join('')+'</div>').join('')||'<p class="empty">No products in this category yet.</p>'}
+window.edit=i=>{let p=data.products[i];editing=i;$('name').value=p.name;$('category').value=p.category;$('description').value=p.description||'';$('photo').value='';window.scrollTo({top:0,behavior:'smooth'})};
+window.removeItem=i=>{if(confirm('Delete this product?')){data.products.splice(i,1);save()}};
+$('clear').onclick=()=>{editing=null;$('productForm').reset()};
+$('productForm').onsubmit=async e=>{e.preventDefault();let p=editing===null?{id:'added-'+Date.now()}:data.products[editing];p.name=$('name').value.trim();p.category=$('category').value.trim();p.description=$('description').value.trim();let f=$('photo').files[0];if(f)p.image=await new Promise((res,rej)=>{let r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)});if(editing===null)data.products.push(p);if(!data.categories.includes(p.category))data.categories.push(p.category);editing=null;save();$('productForm').reset()};
+render();
+</script></body></html>
