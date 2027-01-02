@@ -6,7 +6,7 @@
 <div id="app" hidden>
 <h2 id="formTitle">Add product</h2>
 <form id="form"><label>Name<input id="name" required></label><label>Category<input id="category" list="cats" required></label><datalist id="cats"></datalist><label>Description<textarea id="description"></textarea></label>
-<label>Chobi / video (ekshathe onekgulo)<input id="files" type="file" multiple accept="image/*,video/mp4,video/webm"></label>
+<label id="drop" style="display:block;border:2px dashed #a95f32;border-radius:10px;padding:28px 12px;text-align:center;cursor:pointer"><b>Chobi / video ekhane drag &amp; drop korun</b><br>ba click kore select korun<input id="files" type="file" multiple accept="image/*,video/mp4,video/webm" hidden><div id="picked"></div></label>
 <label>YouTube link (optional)<input id="yt"></label>
 <div class="row" id="current"></div>
 <button class="btn" id="saveBtn">Save product</button> <button type="button" class="btn secondary" id="clear">Clear</button></form>
@@ -61,4 +61,14 @@ $('form').onsubmit=e=>{e.preventDefault();busy(async()=>{
   Object.assign(p,{name:$('name').value.trim(),category:$('category').value.trim(),description:$('description').value.trim(),image:cover,media:list.filter(s=>s!==cover)});
   if(!data.categories.includes(p.category))data.categories.push(p.category)});
  reset()},'Save hoyeche. Website-e ashte koyek minute lagbe.')};
+const drop=$('drop');
+const picked=()=>$('picked').textContent=[...$('files').files].map(f=>f.name).join(', ');
+$('files').onchange=picked;
+$('form').addEventListener('reset',()=>setTimeout(picked));
+['dragover','drop'].forEach(t=>addEventListener(t,e=>e.preventDefault()));
+drop.ondragover=()=>drop.style.background='#f7eee5';
+drop.ondragleave=()=>drop.style.background='';
+drop.ondrop=e=>{drop.style.background='';const dt=new DataTransfer();
+[...$('files').files,...e.dataTransfer.files].filter(f=>/^(image\/|video\/(mp4|webm))/.test(f.type)).forEach(f=>dt.items.add(f));
+$('files').files=dt.files;picked()};
 </script></body></html>
