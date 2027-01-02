@@ -23,7 +23,7 @@ window.BIS_MEDIA = {
 };
 
 window.bisGallery = p => {
-  const list = [p.image, ...(window.BIS_MEDIA[p.id] || [])];
+  const list = [p.image, ...(p.media || window.BIS_MEDIA[p.id] || [])];
   const box = 'flex:0 0 100%;width:100%;aspect-ratio:1/1;scroll-snap-align:start;border:0;';
   const item = src => {
     const yt = src.match(/(?:youtu\.be\/|[?&]v=|shorts\/)([\w-]{11})/);

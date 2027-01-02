@@ -1,26 +1,64 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Manage Website · Bi's Bake</title><link rel="stylesheet" href="style.css"><script src="catalogue-data.js"></script></head><body><div class="top">BI'S BAKE · OLD DHAKA, DHAKA</div>
-<header class="nav"><a class="brand" href="index.html"><img src="assets/logo.webp" alt="Bi's Bake logo"><span>Bi's Bake</span></a><nav class="links"><a href="index.html">HOME</a><a href="catalogue.html">PRODUCTS</a><a href="creations.html">CREATIONS</a><a href="about.html">ABOUT</a><a href="contact.html">CONTACT</a></nav></header><main class="page-wrap"><div class="page-title"><div class="eyebrow">Owner tools</div><h1>Manage Website</h1><p>Add, edit or remove products and upload your own photos. Changes are saved in this browser.</p></div>
-<div class="adminform" style="max-width:760px;margin:auto;background:#fff;padding:24px;border:1px solid var(--line);border-radius:8px">
-<form id="productForm">
-<label class="field">Product name *<input id="name" required></label>
-<label class="field">Category *<input id="category" list="categoryList" required><datalist id="categoryList"></datalist></label>
-<label class="field">Description<input id="description"></label>
-<label class="field">Product photo (upload your own)<input type="file" id="photo" accept="image/*"></label>
-<div class="actions"><button class="btn">Save Product</button><button type="button" class="btn secondary" id="clear">Clear</button></div>
-</form></div><div class="section-head"><h2>Current Catalogue</h2></div><div id="filters" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center"></div><div id="items"></div></main><footer class="footer">Bi's Bake<br>Old Dhaka, Dhaka, Bangladesh<br><a href="https://www.facebook.com/profile.php?id=61564324731323" target="_blank">Facebook Page</a> · <a href="https://www.instagram.com/bisbake2024/" target="_blank">Instagram</a></footer><script>
-let data=window.getBisBakeData(),editing=null;
-const $=id=>document.getElementById(id);
-function save(){localStorage.setItem('bisBakeDataV2',JSON.stringify(data));render()}
-let shown='';
-function render(){const cats=[...new Set(data.categories.concat(data.products.map(p=>p.category)))];
-$('categoryList').innerHTML=cats.map(c=>`<option>${c}</option>`).join('');
-const count=c=>data.products.filter(p=>p.category===c).length;
-$('filters').innerHTML=['',...cats].map(c=>`<button type="button" class="btn ${c===shown?'':'secondary'}">${c||'All'} (${c?count(c):data.products.length})</button>`).join('');
-[...$('filters').children].forEach((btn,i)=>btn.onclick=()=>{shown=['',...cats][i];render()});
-$('items').innerHTML=cats.filter(c=>(!shown||c===shown)&&count(c)).map(c=>`<h3 style="margin:32px 0 12px">${c} (${count(c)})</h3><div class="products">`+data.products.map((p,i)=>p.category!==c?'':`<article class="product"><img src="${p.image}" alt=""><div class="product-info"><h3>${p.name}</h3><button class="btn" onclick="edit(${i})">Edit</button> <button class="btn secondary" onclick="removeItem(${i})">Delete</button></div></article>`).join('')+'</div>').join('')||'<p class="empty">No products in this category yet.</p>'}
-window.edit=i=>{let p=data.products[i];editing=i;$('name').value=p.name;$('category').value=p.category;$('description').value=p.description||'';$('photo').value='';window.scrollTo({top:0,behavior:'smooth'})};
-window.removeItem=i=>{if(confirm('Delete this product?')){data.products.splice(i,1);save()}};
-$('clear').onclick=()=>{editing=null;$('productForm').reset()};
-$('productForm').onsubmit=async e=>{e.preventDefault();let p=editing===null?{id:'added-'+Date.now()}:data.products[editing];p.name=$('name').value.trim();p.category=$('category').value.trim();p.description=$('description').value.trim();let f=$('photo').files[0];if(f)p.image=await new Promise((res,rej)=>{let r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)});if(editing===null)data.products.push(p);if(!data.categories.includes(p.category))data.categories.push(p.category);editing=null;save();$('productForm').reset()};
-render();
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Manage Website · Bi's Bake</title><link rel="stylesheet" href="style.css"><script src="media.js"></script>
+<style>main{max-width:900px;margin:auto;padding:16px}input,textarea{box-sizing:border-box;width:100%;padding:10px;margin:4px 0 10px;border:1px solid #ead9ca;border-radius:7px}.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.tile{width:110px;text-align:center}.tile img,.tile video{width:110px;height:110px;object-fit:cover}</style></head><body><main>
+<a href="index.html">← Bi's Bake</a><h1>Manage Website</h1>
+<label>GitHub username<input id="owner"></label><label>Repository<input id="repo"></label><label>Token (kauke dekhaben na)<input id="token" type="password"></label>
+<button class="btn" id="connect">Connect</button><p id="status"></p>
+<div id="app" hidden>
+<h2 id="formTitle">Add product</h2>
+<form id="form"><label>Name<input id="name" required></label><label>Category<input id="category" list="cats" required></label><datalist id="cats"></datalist><label>Description<textarea id="description"></textarea></label>
+<label>Chobi / video (ekshathe onekgulo)<input id="files" type="file" multiple accept="image/*,video/mp4,video/webm"></label>
+<label>YouTube link (optional)<input id="yt"></label>
+<div class="row" id="current"></div>
+<button class="btn" id="saveBtn">Save product</button> <button type="button" class="btn secondary" id="clear">Clear</button></form>
+<h2>Current Catalogue</h2><div class="row" id="filters"></div><div id="items"></div></div></main>
+<script>
+const $=id=>document.getElementById(id), PATH='catalogue-data.js';
+let data, editing=null, media=[], shown='';
+if(location.hostname.endsWith('.github.io')){$('owner').value=location.hostname.split('.')[0];$('repo').value=location.pathname.split('/')[1]}
+try{$('token').value=localStorage.getItem('bisToken')||''}catch(e){}
+const isVideo=s=>/\.(mp4|webm)$|youtu/i.test(s);
+async function gh(path,body){
+ const r=await fetch(`https://api.github.com/repos/${$('owner').value.trim()}/${$('repo').value.trim()}/contents/${path}`,{method:body?'PUT':'GET',cache:'no-store',headers:{Authorization:'Bearer '+$('token').value.trim(),Accept:'application/vnd.github+json'},body:body&&JSON.stringify(body)});
+ if(!r.ok)throw new Error(r.status+' '+(await r.json()).message);return r.json()}
+const b64=blob=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result.split(',')[1]);f.onerror=rej;f.readAsDataURL(blob)});
+async function load(){
+ const f=await gh(PATH);
+ const s=new TextDecoder().decode(Uint8Array.from(atob(f.content.replace(/\n/g,'')),c=>c.charCodeAt(0)));
+ data=JSON.parse(s.slice(s.indexOf('{'),s.search(/\};\s*window\.getBisBakeData/)+1));return f.sha}
+async function commit(change){
+ const sha=await load();change();
+ const text='window.BISBAKE_DATA = '+JSON.stringify(data)+';\nwindow.getBisBakeData = function(){return window.BISBAKE_DATA};\n';
+ await gh(PATH,{message:'Update catalogue',content:await b64(new Blob([text])),sha})}
+async function busy(job,done){
+ const b=document.querySelectorAll('button');b.forEach(x=>x.disabled=true);$('status').textContent='Opekkha korun...';
+ try{await job();render();$('status').textContent=done}catch(e){$('status').textContent='Hoyni: '+e.message}
+ document.querySelectorAll('button').forEach(x=>x.disabled=false)}
+function el(tag,text,onclick,cls){const e=document.createElement(tag);e.textContent=text||'';if(onclick){e.type='button';e.onclick=onclick;e.className=cls||'btn secondary'}return e}
+function thumb(src){if(/youtu/.test(src))return el('p','YouTube video');const m=document.createElement(isVideo(src)?'video':'img');m.src=src;return m}
+function showMedia(){$('current').replaceChildren(...media.map((src,i)=>{const t=el('div');t.className='tile';t.append(thumb(src),el('button','Remove',()=>{media.splice(i,1);showMedia()}),el('button','Cover',()=>{media.unshift(...media.splice(i,1));showMedia()}));return t}))}
+function reset(){editing=null;media=[];$('form').reset();$('formTitle').textContent='Add product';showMedia()}
+function edit(p){reset();editing=p.id;$('name').value=p.name;$('category').value=p.category;$('description').value=p.description||'';media=[...new Set([p.image,...(p.media||window.BIS_MEDIA[p.id]||[])])];$('formTitle').textContent='Edit: '+p.name;showMedia();$('formTitle').scrollIntoView()}
+function render(){
+ const cats=[...new Set(data.categories.concat(data.products.map(p=>p.category)))];
+ $('cats').replaceChildren(...cats.map(c=>new Option(c)));
+ $('filters').replaceChildren(...['',...cats].map(c=>el('button',c||'All',()=>{shown=c;render()},c===shown?'btn':'btn secondary')));
+ $('items').replaceChildren(...cats.filter(c=>!shown||c===shown).flatMap(c=>{const grid=el('div');grid.className='products';
+  data.products.filter(p=>p.category===c).forEach(p=>{const a=el('article'),img=thumb(p.image);a.className='product';img.style.width='100%';
+   a.append(img,el('h3',p.name),el('button','Edit',()=>edit(p)),el('button','Delete',()=>{if(confirm('Delete?'))busy(async()=>{await commit(()=>data.products=data.products.filter(x=>x.id!==p.id));reset()},'Delete hoyeche')}));grid.append(a)});
+  return [el('h3',c),grid]}))}
+$('connect').onclick=()=>busy(async()=>{await load();try{localStorage.setItem('bisToken',$('token').value.trim())}catch(e){}$('app').hidden=false},'Connected');
+$('clear').onclick=reset;
+$('form').onsubmit=e=>{e.preventDefault();busy(async()=>{
+ const files=[...$('files').files];
+ if(files.some(f=>f.size>25e6))throw new Error('Ekta file 25 MB-er beshi. YouTube link din.');
+ const list=[...media];
+ for(const [i,f] of files.entries()){$('status').textContent=`Upload ${i+1}/${files.length}...`;
+  const path=`assets/more/${Date.now()}-${i}.${f.name.split('.').pop().toLowerCase()}`;
+  await gh(path,{message:'Add media',content:await b64(f)});list.push(path)}
+ if($('yt').value.trim())list.push($('yt').value.trim());
+ const cover=list.find(s=>!isVideo(s));if(!cover)throw new Error('Ontoto ekta chobi lagbe.');
+ await commit(()=>{let p=data.products.find(x=>x.id===editing);if(!p){p={id:'added-'+Date.now()};data.products.push(p)}
+  Object.assign(p,{name:$('name').value.trim(),category:$('category').value.trim(),description:$('description').value.trim(),image:cover,media:list.filter(s=>s!==cover)});
+  if(!data.categories.includes(p.category))data.categories.push(p.category)});
+ reset()},'Save hoyeche. Website-e ashte koyek minute lagbe.')};
 </script></body></html>
